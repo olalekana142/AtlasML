@@ -1,0 +1,51 @@
+# Data layer settings: where the data lives, how it is split in time, and the
+# limits of the data contract. Paths are relative to the project root.
+
+paths:
+  raw_dir: data/raw
+  training_table: data/processed/fraud_train.parquet
+
+columns:
+  id: TransactionID
+  target: isFraud
+  time: TransactionDT          # seconds from an undisclosed reference point
+  amount: TransactionAmt
+  identity_flag: _has_identity
+  identity_prefixes: ["id_"]
+  identity_extra: ["DeviceType", "DeviceInfo"]
+
+# Time-based split. Rows are ordered by time and cut at these fractions:
+#   train      = the earliest 70%   (models learn from this)
+#   validation = the next 10%       (early stopping, calibration, threshold, model selection)
+#   test       = the final 20%      (touched once, by the selected model only)
+# The audit's label statistics use the earliest 80%, which is exactly
+# train + validation, so the test period has never influenced a decision.
+split:
+  train_fraction: 0.70
+  validation_fraction: 0.10
+  # Pretend "today" is this far through the data. 1.0 uses everything.
+  # A smaller value simulates training at an earlier date, which is how the
+  # retraining demo produces an older model to compare against.
+  as_of_fraction: 1.0
+
+# Data contract limits that apply to a whole batch, not to single rows.
+# Each value is the highest share of missing values we accept in that column.
+# They are set from the audit (observed rate plus headroom) for one
+# representative column per missingness family.
+contract:
+  max_null_rate:
+    card1: 0.0
+    ProductCD: 0.0
+    card2: 0.05
+    card4: 0.02
+    card6: 0.02
+    addr1: 0.25
+    P_emaildomain: 0.30
+    D1: 0.02
+    D10: 0.25
+    D15: 0.30
+    V12: 0.25
+    V53: 0.25
+    V75: 0.30
+    V95: 0.01
+    V279: 0.01

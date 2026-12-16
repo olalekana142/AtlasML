@@ -1,0 +1,74 @@
+# Alert rules. They appear under "Alerts" in the Prometheus UI. No Alertmanager
+# is configured, so nothing is sent anywhere: wiring up notifications is a
+# deployment decision, and the rules are what matter here.
+
+groups:
+  - name: atlasml-service
+    rules:
+      - alert: ApiDown
+        expr: up{job="atlasml-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The fraud API is not answering scrapes.
+
+      - alert: NoModelLoaded
+        expr: atlasml_model_loaded == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The API is running without a model, so every prediction fails.
+
+      - alert: HighErrorRate
+        expr: >
+          sum(rate(atlasml_http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(atlasml_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 5% of requests are failing with server errors.
+
+      - alert: SlowPredictions
+        expr: >
+          histogram_quantile(0.95,
+            sum by (le) (rate(atlasml_http_request_duration_seconds_bucket{endpoint="/predict"}[5m])))
+          > 0.25
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: 95th percentile latency of /predict is above 250 ms.
+
+      - alert: PredictionLogFailing
+        expr: increase(atlasml_prediction_log_failures_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Predictions are being served but not logged, so monitoring is going blind.
+
+  - name: atlasml-model
+    rules:
+      - alert: RejectedRequestsRising
+        expr: >
+          rate(atlasml_rejected_requests_total[10m])
+          / sum(rate(atlasml_http_requests_total{endpoint=~"/predict.*"}[10m])) > 0.10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Over 10% of requests break the data contract. An upstream system may have changed.
+
+      - alert: DataDrift
+        expr: atlasml_drifted_feature_share >= 0.3
+        labels: {severity: warning}
+        annotations:
+          summary: A large share of monitored features has drifted from the model's reference data.
+
+      - alert: PredictionDrift
+        expr: atlasml_score_psi >= 0.2
+        labels: {severity: warning}
+        annotations:
+          summary: The distribution of fraud scores has shifted.
+
+      - alert: RetrainingRequested
+        expr: atlasml_retraining_triggered == 1
+        labels: {severity: info}
+        annotations:
+          summary: The latest monitoring run asked for the model to be retrained.

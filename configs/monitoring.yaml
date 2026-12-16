@@ -1,0 +1,42 @@
+# Monitoring and automated retraining.
+
+prediction_log:
+  # Used when DATABASE_URL is not set. PostgreSQL is used in Docker Compose.
+  default_database_url: sqlite:///artifacts/atlasml.db
+
+serving:
+  # How often the API checks whether a different model version has become champion.
+  model_refresh_seconds: 30
+  max_batch_size: 1000
+
+drift:
+  # The most recent predictions compared with the model's reference sample.
+  window_size: 5000
+  min_predictions: 1000
+  bins: 10
+  # Population Stability Index: below 0.1 is stable, 0.1 to 0.2 is a moderate
+  # shift, above 0.2 is a significant shift.
+  feature_psi_threshold: 0.2
+  score_psi_threshold: 0.2
+  # Data drift is declared when this share of monitored features has drifted.
+  drifted_feature_share_threshold: 0.3
+  monitored_features:
+    [TransactionAmt, ProductCD, card4, card6, card1, card2, addr1, dist1,
+     P_emaildomain, R_emaildomain, C1, C2, C5, C13, C14, D1, D4, D10, D15,
+     M4, M6, DeviceType, id_02, V258, V294]
+
+performance:
+  # Labels arrive late (a chargeback can take weeks), so performance is only
+  # judged once enough labelled predictions exist.
+  min_labelled: 500
+  # Trigger if live PR-AUC falls below this share of the model's test PR-AUC.
+  min_pr_auc_ratio: 0.8
+
+operations:
+  max_p95_latency_ms: 250
+
+# Which findings are allowed to start a retraining run.
+retraining:
+  on_data_drift: true
+  on_score_drift: true
+  on_performance_drop: true

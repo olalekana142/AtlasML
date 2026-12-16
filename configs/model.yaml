@@ -1,0 +1,83 @@
+# Feature engineering and candidate models.
+
+features:
+  # Never used as model inputs. TransactionDT is replaced by hour-of-day and
+  # day-of-week: the raw value only says "how late in the dataset", which a
+  # model could misuse as a trend.
+  drop_columns: [TransactionID, isFraud, TransactionDT]
+  # Columns emptier than this in the training period are dropped.
+  max_missing_rate: 0.99
+  # Categories seen fewer times than this in training are grouped as "other".
+  rare_category_min_count: 50
+  # A "was this missing?" indicator is created for each group of columns that
+  # are missing together, if the group is missing at least this often.
+  min_indicator_missing_rate: 0.01
+  # Columns that also get a "how common is this value?" feature.
+  frequency_encode:
+    [card1, card2, card3, card5, addr1, addr2, P_emaildomain, R_emaildomain,
+     DeviceInfo, id_30, id_31, id_33]
+
+# Every candidate is trained on the same features and judged on the same
+# validation period. The first three are baselines: a model has to beat them
+# to be worth its complexity.
+candidates:
+  prior_baseline:
+    type: dummy
+    description: Predicts the training fraud rate for every transaction.
+
+  logistic_regression:
+    type: logistic_regression
+    description: Linear baseline with class weighting.
+    params:
+      C: 0.1
+      max_iter: 300
+      class_weight: balanced
+
+  isolation_forest:
+    type: isolation_forest
+    description: Unsupervised anomaly detector; never sees the labels.
+    params:
+      n_estimators: 200
+      max_samples: 4096
+      random_state: 42
+
+  lightgbm:
+    type: lightgbm
+    description: Gradient-boosted trees (leaf-wise growth).
+    params:
+      n_estimators: 2000
+      learning_rate: 0.05
+      num_leaves: 127
+      min_child_samples: 100
+      subsample: 0.8
+      subsample_freq: 1
+      colsample_bytree: 0.4
+      reg_lambda: 1.0
+      scale_pos_weight: 5.0      # cost-sensitive: fraud rows weigh more
+      random_state: 42
+      n_jobs: 8
+    early_stopping_rounds: 100
+
+  xgboost:
+    type: xgboost
+    description: Gradient-boosted trees (depth-wise growth).
+    params:
+      n_estimators: 2000
+      learning_rate: 0.05
+      max_depth: 9
+      min_child_weight: 5
+      subsample: 0.8
+      colsample_bytree: 0.4
+      reg_lambda: 1.0
+      scale_pos_weight: 5.0
+      tree_method: hist
+      random_state: 42
+      n_jobs: 8
+    early_stopping_rounds: 100
+
+# The candidate that gates compare against ("is it better than something simple?").
+baseline_candidate: logistic_regression
+
+# Class weighting distorts probabilities, so the selected scores are mapped
+# back to real probabilities using the validation period.
+calibration: isotonic        # isotonic | none

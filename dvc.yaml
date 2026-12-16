@@ -1,0 +1,66 @@
+# The data and training pipeline as DVC stages.
+#
+# DVC records a hash of every dependency and output in `dvc.lock`. That gives:
+#   * `dvc repro`  - rerun only the stages whose inputs actually changed;
+#   * `dvc status` - see at a glance whether data, code or config has moved
+#                    since the last run;
+#   * a git-trackable pointer to the exact dataset a model came from, without
+#     the 1.3 GB of data ever entering git.
+#
+# DVC is optional (`pip install -e ".[dvc]"`, then `dvc init`). Every stage is
+# an ordinary command and runs without it.
+
+stages:
+  ingest:
+    desc: Check the raw CSV files and join them into one Parquet table.
+    cmd: python -m atlasml.data.ingestion
+    deps:
+      - data/raw/train_transaction.csv
+      - data/raw/train_identity.csv
+      - src/atlasml/data/ingestion.py
+    outs:
+      - data/processed/fraud_train.parquet
+      - data/processed/fraud_train.ingestion.json:
+          cache: false
+
+  validate:
+    desc: Check the table against the data contract.
+    cmd: python -m atlasml.validation.validation
+    deps:
+      - data/processed/fraud_train.parquet
+      - src/atlasml/validation/validation.py
+    params:
+      - configs/data.yaml:
+          - contract
+    outs:
+      - data/processed/fraud_train.validation.json:
+          cache: false
+
+  audit:
+    desc: Profile the table and flag columns that need a decision before modelling.
+    cmd: python scripts/audit_dataset.py
+    deps:
+      - data/processed/fraud_train.parquet
+      - scripts/audit_dataset.py
+    outs:
+      - artifacts/data_audit.json:
+          cache: false
+
+  train:
+    desc: Train every candidate, apply the quality gates, promote the winner if it earns it.
+    cmd: python -m atlasml.models.training
+    deps:
+      - data/processed/fraud_train.parquet
+      - data/processed/fraud_train.validation.json
+      - src/atlasml/data
+      - src/atlasml/features
+      - src/atlasml/models
+      - src/atlasml/evaluation
+    params:
+      - configs/data.yaml:
+          - split
+      - configs/model.yaml:
+      - configs/training.yaml:
+    outs:
+      - artifacts/training/last_run.json:
+          cache: false

@@ -1,0 +1,15 @@
+# Keep the image small and keep data and secrets out of it.
+.git
+.venv
+.env
+data
+artifacts
+mlartifacts
+mlflow.db
+docs
+tests
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+*.egg-info

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" width="900" height="900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#8a8f98" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .node { fill: #e3f2fd; stroke: #c9ddef; stroke-width: 1.2; }
+      .decision { fill: #f3f9fe; stroke: #c9ddef; stroke-width: 1.2; stroke-dasharray: 3 3; }
+      .label { fill: #0b5394; font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .edge { fill: none; stroke: #8a8f98; stroke-width: 1.2; stroke-linejoin: round; marker-end: url(#arrow); }
+      .pill { fill: #f3f9fe; stroke: #c9ddef; stroke-width: 1.2; }
+      .pill-label { fill: #0b5394; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+  </defs>
+
+  <rect width="900" height="900" fill="#fbfcfd"/>
+
+  <!-- Edges -->
+  <polyline class="edge" points="274,100 274,140"/>
+  <polyline class="edge" points="498,100 498,140"/>
+  <polyline class="edge" points="657,100 657,120 555,120 555,140"/>
+  <polyline class="edge" points="274,200 274,240"/>
+  <polyline class="edge" points="527,200 527,240"/>
+  <polyline class="edge" points="274,300 274,320 482,320 482,340"/>
+  <polyline class="edge" points="527,300 527,340"/>
+  <polyline class="edge" points="710,100 710,320 572,320 572,340"/>
+  <polyline class="edge" points="497,400 497,420 294,420 294,440"/>
+  <polyline class="edge" points="556,400 556,440"/>
+  <polyline class="edge" points="556,500 556,540"/>
+  <polyline class="edge" points="520,600 520,620 380,620 380,706"/>
+  <polyline class="edge" points="595,600 595,706"/>
+  <polyline class="edge" points="380,766 380,806"/>
+  <!-- CI/CD deploys the serving layer -->
+  <polyline class="edge" points="762,100 762,786 420,786 420,806"/>
+  <!-- Serving feeds prediction logs (feedback loop) -->
+  <polyline class="edge" points="340,806 340,786 125,786 125,120 218,120 218,100"/>
+
+  <!-- Yes / No labels -->
+  <rect class="pill" x="358" y="642" width="44" height="26" rx="13"/>
+  <text class="pill-label" x="380" y="655">Yes</text>
+  <rect class="pill" x="573" y="642" width="44" height="26" rx="13"/>
+  <text class="pill-label" x="595" y="655">No</text>
+
+  <!-- Nodes -->
+  <rect class="node" x="160" y="40" width="170" height="60" rx="14"/>
+  <text class="label" x="245" y="70">Prediction Logs</text>
+
+  <rect class="node" x="432" y="40" width="132" height="60" rx="14"/>
+  <text class="label" x="498" y="70">Raw Data</text>
+
+  <rect class="node" x="605" y="40" width="210" height="60" rx="14"/>
+  <text class="label" x="710" y="70">GitHub Actions CI/CD</text>
+
+  <rect class="node" x="146" y="140" width="256" height="60" rx="14"/>
+  <text class="label" x="274" y="170">Monitoring &amp; Drift Detection</text>
+
+  <rect class="node" x="442" y="140" width="170" height="60" rx="14"/>
+  <text class="label" x="527" y="170">Data Validation</text>
+
+  <rect class="node" x="180" y="240" width="188" height="60" rx="14"/>
+  <text class="label" x="274" y="270">Retraining Trigger</text>
+
+  <rect class="node" x="427" y="240" width="200" height="60" rx="14"/>
+  <text class="label" x="527" y="270">Feature Engineering</text>
+
+  <rect class="node" x="437" y="340" width="180" height="60" rx="14"/>
+  <text class="label" x="527" y="370">Training Pipeline</text>
+
+  <rect class="node" x="163" y="440" width="262" height="60" rx="14"/>
+  <text class="label" x="294" y="470">Experiment Tracking - MLflow</text>
+
+  <rect class="node" x="465" y="440" width="183" height="60" rx="14"/>
+  <text class="label" x="556" y="470">Model Evaluation</text>
+
+  <rect class="decision" x="443" y="540" width="226" height="60" rx="14"/>
+  <text class="label" x="556" y="570">Promotion Criteria Met?</text>
+
+  <rect class="node" x="295" y="706" width="170" height="60" rx="14"/>
+  <text class="label" x="380" y="736">Model Registry</text>
+
+  <rect class="node" x="505" y="706" width="180" height="60" rx="14"/>
+  <text class="label" x="595" y="736">Reject Candidate</text>
+
+  <rect class="node" x="272" y="806" width="216" height="60" rx="14"/>
+  <text class="label" x="380" y="836">FastAPI Model Serving</text>
+</svg>

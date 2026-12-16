@@ -1,0 +1,48 @@
+# Evaluation, quality gates, promotion rules and experiment tracking.
+
+tracking:
+  experiment_name: atlasml-fraud-detection
+  registered_model_name: atlasml-fraud-detector
+  # Where MLflow keeps runs and the model registry when MLFLOW_TRACKING_URI is
+  # not set. A local SQLite file keeps the project free of servers by default.
+  default_tracking_uri: sqlite:///mlflow.db
+  default_artifact_dir: mlartifacts
+
+# What a mistake costs. These drive the decision threshold.
+costs:
+  review_cost: 10.0              # cost of manually reviewing one flagged transaction
+  missed_fraud_multiplier: 1.0   # a missed fraud costs amount x this
+
+evaluation:
+  # "Recall at fixed precision": of all fraud, how much do we catch if at least
+  # this share of our alerts must be genuine?
+  precision_target: 0.80
+  # The metric used to pick the best candidate on the validation period.
+  selection_metric: pr_auc
+  calibration_bins: 10
+
+# Absolute standards. A candidate that fails any of these is rejected, no
+# matter how it compares with the current model.
+quality_gates:
+  min_pr_auc: 0.40
+  min_roc_auc: 0.85
+  min_recall_at_precision: 0.15
+  # Brier score must be better than always predicting the fraud rate.
+  max_brier_vs_prior_ratio: 0.90
+  # Must beat the simple baseline's PR-AUC by at least this much.
+  min_pr_auc_lift_over_baseline: 0.05
+  # Flagging nothing costs the full fraud loss. The model must save at least
+  # this share of it at its chosen threshold.
+  min_cost_saving_share: 0.20
+
+# Relative standard. To replace the current champion, a candidate must be
+# better on the same test period, not just good.
+promotion:
+  min_pr_auc_improvement: 0.002
+  # Expected cost may not be worse than the champion's by more than this share.
+  max_cost_regression: 0.0
+
+# Rows saved with each model as the "what normal looked like" reference for
+# drift monitoring. Taken from the validation period.
+reference_sample_rows: 20000
+random_state: 42

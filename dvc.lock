@@ -33,13 +33,13 @@ stages:
       size: 58049277
     - path: scripts/audit_dataset.py
       hash: md5
-      md5: e9c0736d0fda835fd2aad8fd5a9ab1c1
-      size: 34693
+      md5: c60f9026a125d522990b4c8118696bed
+      size: 33919
     outs:
     - path: artifacts/data_audit.json
       hash: md5
-      md5: 1adcea8f97f1b36416ddd396f7e4cc0a
-      size: 199962
+      md5: aa3357e374660710e86fec0e2efa7512
+      size: 192053
   validate:
     cmd: python -m atlasml.validation.validation
     deps:
@@ -49,8 +49,8 @@ stages:
       size: 58049277
     - path: src/atlasml/validation/validation.py
       hash: md5
-      md5: 4dcdb50948511d46c47e75b3dd257417
-      size: 11527
+      md5: ab289362920ee01dff5f3046c6c5cea4
+      size: 11219
     params:
       configs/data.yaml:
         contract:

@@ -168,14 +168,14 @@ The API scored about 430 transactions per second through the batch endpoint on a
 | Practice | How it is implemented | Code |
 |---|---|---|
 | Data contracts | Pandera schema for the table (types, ranges, allowed category values, null-rate limits). Pydantic schema plus a per-model field check at the API, which rejects unknown fields instead of ignoring them. | [validation.py](src/atlasml/validation/validation.py), [schemas.py](src/atlasml/serving/schemas.py) |
-| Reproducible experiments | Config in YAML, fixed seeds, the dataset's SHA-256 and the split boundaries logged with every MLflow run, pinned library versions. | [configs/](configs/), [training.py](src/atlasml/models/training.py), [constraints.txt](deployment/constraints.txt) |
+| Reproducible experiments | Config in YAML, fixed seeds, the dataset's SHA-256 and the split boundaries logged with every MLflow run, pinned library versions. The data pipeline is versioned with DVC, and every generated dataset gets a lineage manifest. | [configs/](configs/), [training.py](src/atlasml/models/training.py), [dvc.yaml](dvc.yaml), [manifest.py](src/atlasml/lineage/manifest.py) |
 | Model comparison | A do-nothing baseline, logistic regression, an Isolation Forest, LightGBM and XGBoost, on identical features and an identical validation period. | [candidates.py](src/atlasml/models/candidates.py) |
 | Quality gates | Six absolute standards on the test period, including "must beat the simple baseline" and "must save money". A failing model is not even stored. | [gates.py](src/atlasml/evaluation/gates.py) |
 | Model promotion | A candidate replaces the champion only if it is better on the same test rows. Promotion and rollback move registry aliases; nothing is copied or deleted. | [model_registry.py](src/atlasml/registry/model_registry.py) |
 | Versioned inference | The API follows the registry's `champion` alias, hot-swaps without a restart, and stamps every response and log row with the model version. | [service.py](src/atlasml/serving/service.py), [app.py](src/atlasml/serving/app.py) |
 | Monitoring | Every prediction is logged. Input drift and score drift (PSI), live performance once labels arrive, latency. Prometheus metrics, alert rules and a Grafana dashboard. | [monitoring/](src/atlasml/monitoring/), [monitoring/](monitoring/) |
 | Automated retraining | A Prefect flow runs monitoring and starts the training flow when the rules trigger. The retrained model faces the same gates as any other. | [pipelines/](pipelines/) |
-| Testing in CI | 103 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve and monitor on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
+| Testing in CI | 107 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve and monitor on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
 
 ## Guarding against leakage
 
@@ -209,7 +209,7 @@ python -m venv .venv
 .venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]" -c deployment/constraints.txt
 
-pytest                                 # 103 tests, about a minute, no data needed
+pytest                                 # 107 tests, about a minute, no data needed
 ```
 
 To run on the real data, download the competition files from Kaggle (you must accept the competition rules) and unzip them into `data/raw/`. Then:
@@ -291,17 +291,60 @@ The monitor container reports drift but does not start retraining (`--no-retrain
 
 In Compose, MLflow and the prediction log use PostgreSQL. Outside it, both default to SQLite files, so nothing has to be running to train or test. The only difference is two environment variables: `MLFLOW_TRACKING_URI` and `DATABASE_URL`.
 
-### Dataset versioning
+### Data versioning with DVC
 
-Every training run logs the SHA-256 of the table it read and the exact time boundaries of its split, so any model can be traced to its data. That part is in use. `dvc.yaml` additionally describes the pipeline (ingest, validate, audit, train) as DVC stages:
+Every training run already logs the SHA-256 of the table it read and its split boundaries, so any model can be traced to its data. On top of that, the data pipeline is versioned with [DVC](https://dvc.org), set up and run on this machine. DVC keeps the large data files out of git, stores a content hash of every input and output in `dvc.lock`, and can both reproduce a dataset from its raw sources and tell when anything has changed.
+
+The one-time setup, step by step:
+
+1. **Install DVC and initialise it.** DVC is a separate extra because it pulls in a large dependency tree.
+
+   ```bash
+   pip install -e ".[dvc]"
+   dvc init
+   ```
+
+2. **Point DVC at local storage outside the repository**, so data objects never enter git and cannot be committed by accident.
+
+   ```bash
+   dvc remote add -d localstorage ../atlasml-dvc-storage
+   ```
+
+   This is versioning, not backup: the remote is a folder on the same disk.
+
+3. **Version the raw inputs**, so the pipeline's entry point is pinned. DVC writes a small, git-tracked `*.dvc` pointer for each file and keeps the data itself out of git.
+
+   ```bash
+   dvc add data/raw/train_transaction.csv data/raw/train_identity.csv
+   ```
+
+4. **Reproduce the data pipeline from source and push the results.** `dvc repro` runs only the stages whose inputs changed and records every hash in `dvc.lock`.
+
+   ```bash
+   dvc repro ingest validate audit     # rebuild fraud_train.parquet from the raw CSVs
+   dvc push                            # copy the cached outputs to the remote
+   dvc status                         # "up to date" once everything is in sync
+   ```
+
+What this gives, and where it stops:
+
+- **Reproducible from source.** `dvc repro` rebuilt `fraud_train.parquet` from the two raw CSVs, and `dvc status` reads clean afterwards. Re-running does nothing until an input, the code or a config actually changes.
+- **Change detection is real.** Editing a stage's code or a config makes `dvc status` report that stage as changed, and `dvc repro` rebuilds just that stage and the ones downstream.
+- **Clone-portable.** `dvc.lock` pins LF-normalised hashes, so a fresh clone or a Linux CI runner sees the pipeline as up to date rather than stale. (An earlier version pinned Windows CRLF hashes; that was found and fixed.)
+- **Training is deliberately left out.** `dvc repro` is run only up to `audit`. The `train` stage promotes models in the MLflow registry, so it is run through the training flow, not reproduced blindly by DVC; `dvc.yaml` still declares it for completeness.
+- **The remote is local.** GitHub-hosted CI runners cannot reach a folder on this disk, so the DVC pipeline is not yet exercised in CI. That needs a self-hosted runner or a reachable remote.
+
+### Dataset lineage manifest
+
+Each generated dataset gets a manifest that gathers its whole provenance into one auditable file, [artifacts/dataset_manifest.json](artifacts/dataset_manifest.json). The training flow writes it after validation, and it can also be produced directly:
 
 ```bash
-pip install -e ".[dvc]"
-dvc init
-dvc repro        # reruns only the stages whose inputs changed
+python -m atlasml.lineage.manifest
 ```
 
-The DVC file has only been checked for its stage graph. It has not been run.
+It records the dataset's DVC output hash (read straight from `dvc.lock`), the DVC hashes and sizes of the raw inputs, the git commit and whether the working tree was dirty, the pipeline version, row and column counts, the class balance, a schema fingerprint, and the validation verdict by reference. Dataset *identity* (hashes, shape, schema fingerprint) is a pure function of the file's bytes; the generation timestamp and git commit live in a separate block, so two datasets can be compared on identity without that noise. The manifest describes a dataset only — it never touches the model registry, and it does not repoint the lineage of models already trained.
+
+One honest gap it exposes: the exact Parquet the currently registered models were trained on predates this DVC setup and was overwritten when the pipeline was re-run, so it cannot be recovered or compared value-by-value. Versioning the data is what stops that from happening again.
 
 ## API
 
@@ -360,8 +403,9 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 | Compose stack as a whole | Run with host-side training | Verified |
 | Training inside the trainer container | One attempt, out of memory | **Not verified** |
 | Retraining started from the monitor container | Switched off | **Not verified** |
-| GitHub Actions workflow | Written; the repository has never been pushed | **Not verified** |
-| DVC pipeline | Stage graph checked in a separate environment | **Not verified** |
+| GitHub Actions workflow | Repository pushed; CI runs Ruff and the unit tests on every push, green so far | Verified |
+| DVC data pipeline | Initialised with a local remote; raw inputs versioned; ingest → validate → audit reproduced from source and pushed; change detection and a clone-portable lock confirmed. Train stage not DVC-reproduced, by design | Verified (data stages) |
+| Dataset lineage manifest | Written by the training flow and runnable directly; unit-tested | Verified |
 | Behaviour when MLflow is down or a model file is missing | Handled in code (the loaded model keeps serving); no test | **Not verified** |
 | A promotion interrupted halfway | Two alias updates that are not atomic; no test | **Not verified** |
 | Load, concurrency, long-running stability | Nothing beyond the simulator | **Not verified** |
@@ -380,8 +424,8 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 
 In order, and none of it adds a new tool:
 
-1. Push the repository and get the CI workflow green in a clean environment.
-2. Install DVC in the project and run `dvc repro` end to end.
+1. Record a model→dataset lineage reference on each MLflow model version (training dataset hash, git commit, split boundaries), with a static note for the champions trained before DVC existed, so the data-to-model chain is auditable end to end.
+2. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
 3. Test the failure cases: MLflow unavailable, a missing model artifact, a promotion interrupted between its two alias updates.
 4. Reduce training memory (column projection, fewer copies, bounded threads) so the trainer container fits a laptop.
 5. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.

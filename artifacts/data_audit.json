@@ -2,7 +2,7 @@
   "audit_version": "1.1",
   "input": {
     "file": "fraud_train.parquet",
-    "sha256": "cfb2cc42e957d8ecdda1daca87164eef36dc97afddab9b41faf4592d0846722e",
+    "sha256": "6e48eaecb6c1a07b0514e7a784f00b488a18f50a6d0fc777536fb2f608d67c20",
     "row_count": 590540,
     "column_count": 435
   },

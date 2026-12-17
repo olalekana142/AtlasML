@@ -1,0 +1,77 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m atlasml.data.ingestion
+    deps:
+    - path: data/raw/train_identity.csv
+      hash: md5
+      md5: 8487db5001c8bad139f3318d5d3db416
+      size: 26529680
+    - path: data/raw/train_transaction.csv
+      hash: md5
+      md5: 58b4038d8715f5e11007b826bef00ce7
+      size: 683351067
+    - path: src/atlasml/data/ingestion.py
+      hash: md5
+      md5: 93e3107de9da0b9a940151836e5c101f
+      size: 14340
+    outs:
+    - path: data/processed/fraud_train.ingestion.json
+      hash: md5
+      md5: 549cea14875e109bddffbdc25b342505
+      size: 843
+    - path: data/processed/fraud_train.parquet
+      hash: md5
+      md5: 04417372ec9286c6d57da7e402f60c99
+      size: 58049277
+  audit:
+    cmd: python scripts/audit_dataset.py
+    deps:
+    - path: data/processed/fraud_train.parquet
+      hash: md5
+      md5: 04417372ec9286c6d57da7e402f60c99
+      size: 58049277
+    - path: scripts/audit_dataset.py
+      hash: md5
+      md5: e9c0736d0fda835fd2aad8fd5a9ab1c1
+      size: 34693
+    outs:
+    - path: artifacts/data_audit.json
+      hash: md5
+      md5: 1adcea8f97f1b36416ddd396f7e4cc0a
+      size: 199962
+  validate:
+    cmd: python -m atlasml.validation.validation
+    deps:
+    - path: data/processed/fraud_train.parquet
+      hash: md5
+      md5: 04417372ec9286c6d57da7e402f60c99
+      size: 58049277
+    - path: src/atlasml/validation/validation.py
+      hash: md5
+      md5: 4dcdb50948511d46c47e75b3dd257417
+      size: 11527
+    params:
+      configs/data.yaml:
+        contract:
+          max_null_rate:
+            card1: 0.0
+            ProductCD: 0.0
+            card2: 0.05
+            card4: 0.02
+            card6: 0.02
+            addr1: 0.25
+            P_emaildomain: 0.3
+            D1: 0.02
+            D10: 0.25
+            D15: 0.3
+            V12: 0.25
+            V53: 0.25
+            V75: 0.3
+            V95: 0.01
+            V279: 0.01
+    outs:
+    - path: data/processed/fraud_train.validation.json
+      hash: md5
+      md5: 5ef2cd85972ba4c69ce327c873e699b0
+      size: 1253

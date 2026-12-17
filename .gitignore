@@ -23,6 +23,7 @@ artifacts/*
 # Small, reviewed reports that document the dataset are kept.
 !artifacts/data_audit.json
 !artifacts/data_profile.json
+!artifacts/dataset_manifest.json
 
 # Local settings and secrets
 .env

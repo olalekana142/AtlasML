@@ -29,6 +29,7 @@ from prefect import flow, get_run_logger, task
 
 from atlasml.config import load_config, resolve_path
 from atlasml.data.ingestion import ingest
+from atlasml.lineage.manifest import write_manifest
 from atlasml.models.training import run_training
 from atlasml.validation.validation import validate_parquet
 
@@ -50,6 +51,20 @@ def validate_data() -> dict:
             f"Data contract failed: {report['failed_batches']} failed batches, "
             f"null-rate violations: {report['null_rate_violations']}")
     return report
+
+
+@task(name="record-dataset-lineage")
+def record_lineage() -> dict:
+    """Write the dataset lineage manifest for the table about to be trained on.
+
+    Runs after validation so the manifest can reference the contract verdict. It
+    is a standalone, git-tracked artifact rather than a DVC stage: the manifest
+    carries a timestamp and git commit by design, so it would always read as
+    "changed" in a DVC pipeline. See atlasml.lineage.manifest.
+    """
+    table = resolve_path(load_config("data")["paths"]["training_table"])
+    output = resolve_path("artifacts/dataset_manifest.json")
+    return write_manifest(table, output)
 
 
 @task(name="train-evaluate-promote")
@@ -81,6 +96,10 @@ def training_flow(
         ingest_data()
     validation = validate_data()
     logger.info("Data contract passed: %s rows", validation["total_rows"])
+
+    manifest = record_lineage()
+    logger.info("Dataset lineage recorded: dvc hash %s (%s)",
+                manifest["dvc_output_hash"]["value"], manifest["dvc_output_hash"]["source"])
 
     summary = train_models(candidates, as_of_fraction, promote)
     logger.info("Decision: %s (selected %s, version %s)", summary["decision"],

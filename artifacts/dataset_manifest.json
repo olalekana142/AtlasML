@@ -1,0 +1,63 @@
+{
+  "manifest_version": "1.0",
+  "pipeline_version": "1.0",
+  "generated": {
+    "at_utc": "2026-12-17T16:32:47.386803+00:00",
+    "git": {
+      "available": true,
+      "commit": "eb30f25f0b9362d408d07c9a6b4924e4194f8ecb",
+      "branch": "main",
+      "dirty": true
+    }
+  },
+  "dataset": {
+    "file": "fraud_train.parquet",
+    "sha256": "6e48eaecb6c1a07b0514e7a784f00b488a18f50a6d0fc777536fb2f608d67c20",
+    "size_bytes": 58049277,
+    "row_count": 590540,
+    "column_count": 435,
+    "schema_fingerprint_sha256": "8643d9c9a64717d3b66ede812554b2f49c209fca6d80fbcda545407057c54977",
+    "target_column": "isFraud",
+    "target_distribution": [
+      {
+        "label": 0,
+        "count": 569877,
+        "share": 0.96501
+      },
+      {
+        "label": 1,
+        "count": 20663,
+        "share": 0.03499
+      }
+    ]
+  },
+  "dvc_output_hash": {
+    "source": "dvc.lock",
+    "algorithm": "md5",
+    "value": "04417372ec9286c6d57da7e402f60c99"
+  },
+  "raw_inputs": [
+    {
+      "pointer": "data/raw/train_transaction.csv.dvc",
+      "path": "train_transaction.csv",
+      "algorithm": "md5",
+      "md5": "58b4038d8715f5e11007b826bef00ce7",
+      "size_bytes": 683351067
+    },
+    {
+      "pointer": "data/raw/train_identity.csv.dvc",
+      "path": "train_identity.csv",
+      "algorithm": "md5",
+      "md5": "8487db5001c8bad139f3318d5d3db416",
+      "size_bytes": 26529680
+    }
+  ],
+  "validation": {
+    "report": "data/processed/fraud_train.validation.json",
+    "available": true,
+    "status": "passed",
+    "total_rows": 590540,
+    "fraud_rate": 0.03499,
+    "failed_batches": 0
+  }
+}

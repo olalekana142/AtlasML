@@ -116,6 +116,12 @@ services:
     <<: *atlasml
     profiles: ["jobs"]
     command: python -m pipelines.training_flow
+    environment:
+      <<: *atlasml-environment
+      # Fewer threads means fewer per-thread copies of the data, to stay under
+      # the memory limit below. The host, where the published results were
+      # produced, leaves this unset and uses the configured n_jobs.
+      ATLASML_MAX_THREADS: ${TRAINER_THREADS:-2}
     mem_limit: ${TRAINER_MEMORY:-6g}
     memswap_limit: ${TRAINER_MEMORY:-6g}
     volumes:

@@ -175,7 +175,7 @@ The API scored about 430 transactions per second through the batch endpoint on a
 | Versioned inference | The API follows the registry's `champion` alias, hot-swaps without a restart, and stamps every response and log row with the model version. | [service.py](src/atlasml/serving/service.py), [app.py](src/atlasml/serving/app.py) |
 | Monitoring | Every prediction is logged. Input drift and score drift (PSI), live performance once labels arrive, latency. Prometheus metrics, alert rules and a Grafana dashboard. | [monitoring/](src/atlasml/monitoring/), [monitoring/](monitoring/) |
 | Automated retraining | A Prefect flow runs monitoring and starts the training flow when the rules trigger. The retrained model faces the same gates as any other. | [pipelines/](pipelines/) |
-| Testing in CI | 114 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve, monitor and survive failures on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
+| Testing in CI | 123 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve, monitor and survive failures on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
 
 ## Guarding against leakage
 
@@ -209,7 +209,7 @@ python -m venv .venv
 .venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]" -c deployment/constraints.txt
 
-pytest                                 # 114 tests, about a minute, no data needed
+pytest                                 # 123 tests, about a minute, no data needed
 ```
 
 To run on the real data, download the competition files from Kaggle (you must accept the competition rules) and unzip them into `data/raw/`. Then:
@@ -285,7 +285,7 @@ docker compose --profile jobs run --rm monitor
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3000 |
 
-**Why training is not containerised here.** Full training peaks at several gigabytes. The development machine has 15.5 GB in total and gives Docker 7.5 GB, shared with the rest of the stack. The one attempt to train inside the trainer container exhausted that and froze the Docker VM. Raising Docker's allowance would starve the host, so host training is the supported path. A `trainer` service still exists for machines with more memory; it is capped at 6 GB so that it fails alone, and it is **unverified**.
+**Why training is not containerised here.** Full training peaks at several gigabytes. The development machine has 15.5 GB in total and gives Docker 7.5 GB, shared with the rest of the stack. The one attempt to train inside the trainer container exhausted that and froze the Docker VM. Raising Docker's allowance would starve the host, so host training is the supported path. A `trainer` service still exists for machines with more memory; it is capped at 6 GB so that it fails alone, and it is **unverified**. To give it a chance of fitting, the container now caps model threads (`ATLASML_MAX_THREADS`, default 2) — each thread keeps its own working copy of the data, so fewer threads means less peak memory, at the cost of speed. The host leaves this unset and trains at the configured `n_jobs`, so its results are unchanged. Whether the cap is enough to fit 6 GB has not been retested, and the real memory peak has not been profiled.
 
 The monitor container reports drift but does not start retraining (`--no-retrain`), for the same reason. Monitor-triggered retraining was verified on the host with `python -m pipelines.monitoring_flow`.
 
@@ -401,7 +401,7 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 | Monitor-triggered retraining | Run once on the host: trigger, retrain, compare, promote | Verified on the host only |
 | Prometheus and Grafana | Stack run; scrape target up, nine alert rules loaded, dashboard provisioned | Verified to load. No alert was observed firing |
 | Compose stack as a whole | Run with host-side training | Verified |
-| Training inside the trainer container | One attempt, out of memory | **Not verified** |
+| Training inside the trainer container | One attempt out of memory; model threads can now be capped (`ATLASML_MAX_THREADS`, default 2 in the trainer) to lower peak memory, but the run was not retested | **Not verified** |
 | Retraining started from the monitor container | Switched off | **Not verified** |
 | GitHub Actions workflow | Repository pushed; CI runs Ruff and the unit tests on every push, green so far | Verified |
 | DVC data pipeline | Initialised with a local remote; raw inputs versioned; ingest → validate → audit reproduced from source and pushed; change detection and a clone-portable lock confirmed. Train stage not DVC-reproduced, by design | Verified (data stages) |
@@ -426,7 +426,7 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 In order, and none of it adds a new tool:
 
 1. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
-2. Reduce training memory (column projection, fewer copies, bounded threads) so the trainer container fits a laptop.
+2. Confirm the trainer container fits a laptop. Model threads are now capped (`ATLASML_MAX_THREADS`), but the full run has not been retested against the 6 GB limit and the real memory peak has not been profiled. (Column projection buys little here: almost every column is a used feature, and the loader already stores them as 32-bit floats without a double copy.)
 3. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.
 
 ## Data and licence

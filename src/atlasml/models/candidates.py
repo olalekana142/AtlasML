@@ -25,6 +25,8 @@ calibrated afterwards (see `fraud_model.py`).
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin
@@ -34,6 +36,41 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
+
+def thread_limit() -> int | None:
+    """An optional cap on model threads, read from ``ATLASML_MAX_THREADS``.
+
+    Each worker thread in the boosted models keeps its own working copy of part
+    of the data, so thread count drives peak memory as well as speed. The
+    memory-constrained trainer container sets this to run with fewer threads;
+    on the host it is unset, so the published results (produced at the
+    configured ``n_jobs``) are reproduced exactly. An absent, non-integer or
+    non-positive value means "no cap".
+    """
+    raw = os.environ.get("ATLASML_MAX_THREADS")
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def _apply_thread_limit(params: dict) -> dict:
+    """Lower ``n_jobs`` to the thread limit if one is set. Never raises it.
+
+    Applied only to models that accept ``n_jobs``. ``-1`` or an unset value
+    means "all cores", so a cap always replaces it; a positive value is capped.
+    """
+    cap = thread_limit()
+    if cap is None:
+        return params
+    params = dict(params)
+    current = params.get("n_jobs")
+    params["n_jobs"] = cap if current is None or current <= 0 else min(current, cap)
+    return params
 
 
 def signed_log1p(values):
@@ -122,13 +159,14 @@ def train_candidate(
 
     elif kind == "isolation_forest":
         model = Pipeline(
-            _linear_preprocessing()[:1] + [("model", AnomalyScoreClassifier(**params))]
+            _linear_preprocessing()[:1]
+            + [("model", AnomalyScoreClassifier(**_apply_thread_limit(params)))]
         ).fit(X_train)
 
     elif kind == "lightgbm":
         import lightgbm as lgb
 
-        model = lgb.LGBMClassifier(objective="binary", verbose=-1, **params)
+        model = lgb.LGBMClassifier(objective="binary", verbose=-1, **_apply_thread_limit(params))
         model.fit(
             X_train,
             y_train,
@@ -150,7 +188,7 @@ def train_candidate(
             objective="binary:logistic",
             eval_metric="aucpr",
             early_stopping_rounds=spec.get("early_stopping_rounds", 100),
-            **params,
+            **_apply_thread_limit(params),
         )
         model.fit(X_train, y_train, eval_set=[(X_validation, y_validation)], verbose=False)
         details["best_iteration"] = int(model.best_iteration)

@@ -54,6 +54,7 @@ from atlasml.evaluation.metrics import (
     ranking_metrics,
 )
 from atlasml.features.builder import FeatureBuilder
+from atlasml.lineage.model_lineage import training_lineage_tags
 from atlasml.models.candidates import feature_importance, train_candidate
 from atlasml.models.fraud_model import FraudModel, fit_calibrator
 from atlasml.registry.model_registry import (
@@ -460,13 +461,21 @@ def run_training(
                 pip_requirements=_pip_requirements(),
             )
             if decision == "promoted":
+                # Lineage tags tie this version to the exact data (DVC hash,
+                # dataset SHA-256, split boundaries) and code (git commit) it
+                # was trained on, so the data-to-model chain stays auditable.
+                lineage_tags = training_lineage_tags(
+                    resolve_path(configs["data"]["paths"]["training_table"]),
+                    data.boundaries.to_dict(),
+                    data.dataset_sha256,
+                )
                 version = registry.register(logged.model_uri, tags={
                     "candidate": best.name,
                     "pipeline_id": pipeline_id,
                     "test_pr_auc": round(test_metrics["pr_auc"], 6),
                     "test_cost_per_1000": round(test_metrics["cost_per_1000"], 2),
                     "threshold": best.threshold,
-                    "dataset_sha256": data.dataset_sha256,
+                    **lineage_tags,
                 })
                 registry.promote(version)
                 mlflow.set_tag("registered_version", version)

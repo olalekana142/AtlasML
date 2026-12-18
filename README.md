@@ -124,7 +124,7 @@ This is the question the promotion decision depends on. `TransactionDT` is in se
 | 70% to 80% | 121 to 141 | Its own test | Validation |
 | Final 20% | 141 to 183 | **Never seen** | **Never seen** |
 
-Exact boundaries (`train_end` / `validation_end` / `data_end`), as stored with each model version: version 1 is 8,121,466 / 9,466,279 / 12,192,842; version 2 is 10,437,996 / 12,192,842 / 15,811,131.
+Exact boundaries (`train_end` / `validation_end` / `data_end`), as stored with each model version: version 1 is 8,121,466 / 9,466,279 / 12,192,842; version 2 is 10,437,996 / 12,192,842 / 15,811,131. Each version is tagged in the registry with these boundaries, its dataset SHA-256, its DVC dataset hash and the git commit it was trained at ([model_lineage.py](src/atlasml/lineage/model_lineage.py)); the two champions here were trained before DVC, so they carry a static note saying their exact Parquet predates versioning and is not recoverable.
 
 Version 2's extra training data is the 56% to 80% span. That includes the period version 1 was originally tested on, which is what retraining means: labels that have since arrived become training data. It is also why the two models are **not** compared on version 1's old test period. They are compared on the final 20%, which neither model was fitted, calibrated or thresholded on:
 
@@ -175,7 +175,7 @@ The API scored about 430 transactions per second through the batch endpoint on a
 | Versioned inference | The API follows the registry's `champion` alias, hot-swaps without a restart, and stamps every response and log row with the model version. | [service.py](src/atlasml/serving/service.py), [app.py](src/atlasml/serving/app.py) |
 | Monitoring | Every prediction is logged. Input drift and score drift (PSI), live performance once labels arrive, latency. Prometheus metrics, alert rules and a Grafana dashboard. | [monitoring/](src/atlasml/monitoring/), [monitoring/](monitoring/) |
 | Automated retraining | A Prefect flow runs monitoring and starts the training flow when the rules trigger. The retrained model faces the same gates as any other. | [pipelines/](pipelines/) |
-| Testing in CI | 107 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve and monitor on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
+| Testing in CI | 110 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve and monitor on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
 
 ## Guarding against leakage
 
@@ -209,7 +209,7 @@ python -m venv .venv
 .venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]" -c deployment/constraints.txt
 
-pytest                                 # 107 tests, about a minute, no data needed
+pytest                                 # 110 tests, about a minute, no data needed
 ```
 
 To run on the real data, download the competition files from Kaggle (you must accept the competition rules) and unzip them into `data/raw/`. Then:
@@ -406,6 +406,7 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 | GitHub Actions workflow | Repository pushed; CI runs Ruff and the unit tests on every push, green so far | Verified |
 | DVC data pipeline | Initialised with a local remote; raw inputs versioned; ingest → validate → audit reproduced from source and pushed; change detection and a clone-portable lock confirmed. Train stage not DVC-reproduced, by design | Verified (data stages) |
 | Dataset lineage manifest | Written by the training flow and runnable directly; unit-tested | Verified |
+| Model→dataset lineage | Training tags each new version with its dataset hash, DVC hash, git commit and split boundaries; the two pre-DVC champions were backfilled with a static note; the tag builder is unit-tested | Verified |
 | Behaviour when MLflow is down or a model file is missing | Handled in code (the loaded model keeps serving); no test | **Not verified** |
 | A promotion interrupted halfway | Two alias updates that are not atomic; no test | **Not verified** |
 | Load, concurrency, long-running stability | Nothing beyond the simulator | **Not verified** |
@@ -424,11 +425,10 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 
 In order, and none of it adds a new tool:
 
-1. Record a model→dataset lineage reference on each MLflow model version (training dataset hash, git commit, split boundaries), with a static note for the champions trained before DVC existed, so the data-to-model chain is auditable end to end.
-2. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
-3. Test the failure cases: MLflow unavailable, a missing model artifact, a promotion interrupted between its two alias updates.
-4. Reduce training memory (column projection, fewer copies, bounded threads) so the trainer container fits a laptop.
-5. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.
+1. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
+2. Test the failure cases: MLflow unavailable, a missing model artifact, a promotion interrupted between its two alias updates.
+3. Reduce training memory (column projection, fewer copies, bounded threads) so the trainer container fits a laptop.
+4. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.
 
 ## Data and licence
 

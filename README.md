@@ -1,6 +1,6 @@
 # AtlasML
 
-A local-first fraud detection platform: not only a model that scores transactions, but the engineering a model needs before it can be trusted. Data contracts, reproducible experiments, quality gates, promotion and rollback, versioned serving, monitoring and automated retraining, all running on one machine with no cloud bill.
+A local-first fraud detection platform. Scoring a transaction is the small part; most of the work is the engineering a model needs before anyone can trust it: data contracts, reproducible experiments, quality gates, promotion and rollback, versioned serving, monitoring and automated retraining. All of it runs on one machine, with no cloud bill.
 
 It is a portfolio project, not a production system. The [status table](#what-is-verified-and-what-is-not) says exactly which parts have been run and which have only been written.
 
@@ -94,9 +94,9 @@ PR-AUC is 0.673 on validation and 0.531 on test, a fall of 0.142. The obvious ex
 | The validation score is flattering | Early stopping, model selection, calibration and the threshold all used the validation period | Likely a large part |
 | The link between inputs and fraud changed (concept drift) | Measured with a train-only model: the per-score-bin fraud rate shifts 2.9× the within-validation noise floor, concentrated at the top (the most fraud-like decile falls from 28% to 22% fraud). No further drift within the test period | Yes, but modest |
 
-So the honest reading is this. The validation number is biased upwards, because several decisions were tuned on it. That is the reason the test period exists, and 0.531 is the number to quote. Concept drift also contributes, but modestly: a train-only model's score means slightly less on test than on validation — the shift is 2.9 times the within-validation noise floor and sits at the top of the score range, where the most fraud-like decile falls from 28% to 22% fraud. That weakened top-end signal is exactly what pulls PR-AUC down. There is no further drift within the test period, matching the flat per-quarter numbers. So the fall is mostly the tuning bias with a smaller, real concept-drift component ([measure_concept_drift.py](scripts/measure_concept_drift.py), using [concept_drift.py](src/atlasml/evaluation/concept_drift.py)). The time-based split did its job either way: it produced a lower and more believable estimate than the one the model was tuned on.
+Two things explain the fall. First, the validation number is biased upwards, because early stopping, model selection, calibration and the threshold were all tuned on it; that is the reason the test period exists, and 0.531 is the number to quote. Second, concept drift contributes a smaller part: a train-only model's score means slightly less on test than on validation. The shift is 2.9 times the within-validation noise floor and sits at the top of the score range, where the most fraud-like decile falls from 28% to 22% fraud, and that weakened top-end signal is what pulls PR-AUC down. There is no further drift within the test period, which matches the flat per-quarter numbers. Either way the time-based split did its job: it gave a lower and more believable estimate than the one the model was tuned on ([measure_concept_drift.py](scripts/measure_concept_drift.py), using [concept_drift.py](src/atlasml/evaluation/concept_drift.py)).
 
-0.53 is also well short of the competition's best scores, which rely on card-level history features this project leaves out on purpose (see [Limits](#limits-stated-plainly)).
+0.53 is also well short of the competition's best scores, which rely on card-level history features this project leaves out on purpose (see [Limits](#limits)).
 
 ## The retraining loop, run end to end
 
@@ -285,7 +285,7 @@ docker compose --profile jobs run --rm monitor
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3000 |
 
-**Why training is not containerised here.** Full training peaks at several gigabytes. The development machine has 15.5 GB in total and gives Docker 7.5 GB, shared with the rest of the stack. The one attempt to train inside the trainer container exhausted that and froze the Docker VM. Raising Docker's allowance would starve the host, so host training is the supported path. A `trainer` service still exists for machines with more memory; it is capped at 6 GB so that it fails alone, and it is **unverified**. To give it a chance of fitting, the container now caps model threads (`ATLASML_MAX_THREADS`, default 2) — each thread keeps its own working copy of the data, so fewer threads means less peak memory, at the cost of speed. The host leaves this unset and trains at the configured `n_jobs`, so its results are unchanged. Whether the cap is enough to fit 6 GB has not been retested, and the real memory peak has not been profiled.
+**Why training is not containerised here.** Full training peaks at several gigabytes. The development machine has 15.5 GB in total and gives Docker 7.5 GB, shared with the rest of the stack. The one attempt to train inside the trainer container exhausted that and froze the Docker VM. Raising Docker's allowance would starve the host, so host training is the supported path. A `trainer` service still exists for machines with more memory; it is capped at 6 GB so that it fails alone, and it is **unverified**. To give it a chance of fitting, the container now caps model threads (`ATLASML_MAX_THREADS`, default 2): each thread keeps its own working copy of the data, so fewer threads mean less peak memory, at the cost of speed. The host leaves this unset and trains at the configured `n_jobs`, so its results are unchanged. Whether the cap is enough to fit 6 GB has not been retested, and the real memory peak has not been profiled.
 
 The monitor container reports drift but does not start retraining (`--no-retrain`), for the same reason. Monitor-triggered retraining was verified on the host with `python -m pipelines.monitoring_flow`.
 
@@ -342,9 +342,9 @@ Each generated dataset gets a manifest that gathers its whole provenance into on
 python -m atlasml.lineage.manifest
 ```
 
-It records the dataset's DVC output hash (read straight from `dvc.lock`), the DVC hashes and sizes of the raw inputs, the git commit and whether the working tree was dirty, the pipeline version, row and column counts, the class balance, a schema fingerprint, and the validation verdict by reference. Dataset *identity* (hashes, shape, schema fingerprint) is a pure function of the file's bytes; the generation timestamp and git commit live in a separate block, so two datasets can be compared on identity without that noise. The manifest describes a dataset only — it never touches the model registry, and it does not repoint the lineage of models already trained.
+It records the dataset's DVC output hash (read straight from `dvc.lock`), the DVC hashes and sizes of the raw inputs, the git commit and whether the working tree was dirty, the pipeline version, row and column counts, the class balance, a schema fingerprint, and the validation verdict by reference. Dataset *identity* (hashes, shape, schema fingerprint) is a pure function of the file's bytes; the generation timestamp and git commit live in a separate block, so two datasets can be compared on identity without that noise. The manifest describes a dataset only: it never touches the model registry, and it does not repoint the lineage of models already trained.
 
-One honest gap it exposes: the exact Parquet the currently registered models were trained on predates this DVC setup and was overwritten when the pipeline was re-run, so it cannot be recovered or compared value-by-value. Versioning the data is what stops that from happening again.
+There is a gap it cannot close. The exact Parquet the currently registered models were trained on predates this DVC setup and was overwritten when the pipeline was re-run, so it cannot be recovered or compared value by value. Versioning the data is what stops that from happening again.
 
 ## API
 
@@ -412,7 +412,7 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 | A promotion interrupted halfway | Two alias updates that are not atomic. Tested: an interrupted promotion leaves the old champion in service and a retry completes it | Verified |
 | Load, concurrency, long-running stability | Nothing beyond the simulator | **Not verified** |
 
-## Limits, stated plainly
+## Limits
 
 - **One dataset, replayed.** "Live traffic" is the held-out period sent by a simulator, and drift is injected on purpose. Real drift is slower and messier, and real labels are late.
 - **The holdout is reused.** With a static dataset, every full retrain is judged on the same final 20%. See [model lineage](#model-lineage-who-saw-which-rows).
@@ -426,7 +426,7 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 
 In order, and none of it adds a new tool:
 
-1. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
+1. Make the DVC data pipeline runnable in CI (a self-hosted runner or a reachable remote), since the current remote is a folder on the development machine.
 2. Confirm the trainer container fits a laptop. Model threads are now capped (`ATLASML_MAX_THREADS`), but the full run has not been retested against the 6 GB limit and the real memory peak has not been profiled. (Column projection buys little here: almost every column is a used feature, and the loader already stores them as 32-bit floats without a double copy.)
 
 ## Data and licence

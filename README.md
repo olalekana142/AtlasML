@@ -92,9 +92,9 @@ PR-AUC is 0.673 on validation and 0.531 on test, a fall of 0.142. The obvious ex
 | The inputs changed | Validation against test: 0 of 25 monitored fields over the PSI limit, largest PSI 0.04, score PSI 0.005 | No |
 | Steady decay as time passes | PR-AUC by quarter of the test period: 0.521, 0.557, 0.486, 0.565 | No |
 | The validation score is flattering | Early stopping, model selection, calibration and the threshold all used the validation period | Likely a large part |
-| The link between inputs and fraud changed (concept drift) | Not measured | Open |
+| The link between inputs and fraud changed (concept drift) | Measured with a train-only model: the per-score-bin fraud rate shifts 2.9× the within-validation noise floor, concentrated at the top (the most fraud-like decile falls from 28% to 22% fraud). No further drift within the test period | Yes, but modest |
 
-So the honest reading is this. The validation number is biased upwards, because several decisions were tuned on it. That is the reason the test period exists, and 0.531 is the number to quote. Whether concept drift also contributes has not been established. The time-based split did its job either way: it produced a lower and more believable estimate than the one the model was tuned on.
+So the honest reading is this. The validation number is biased upwards, because several decisions were tuned on it. That is the reason the test period exists, and 0.531 is the number to quote. Concept drift also contributes, but modestly: a train-only model's score means slightly less on test than on validation — the shift is 2.9 times the within-validation noise floor and sits at the top of the score range, where the most fraud-like decile falls from 28% to 22% fraud. That weakened top-end signal is exactly what pulls PR-AUC down. There is no further drift within the test period, matching the flat per-quarter numbers. So the fall is mostly the tuning bias with a smaller, real concept-drift component ([measure_concept_drift.py](scripts/measure_concept_drift.py), using [concept_drift.py](src/atlasml/evaluation/concept_drift.py)). The time-based split did its job either way: it produced a lower and more believable estimate than the one the model was tuned on.
 
 0.53 is also well short of the competition's best scores, which rely on card-level history features this project leaves out on purpose (see [Limits](#limits-stated-plainly)).
 
@@ -175,7 +175,7 @@ The API scored about 430 transactions per second through the batch endpoint on a
 | Versioned inference | The API follows the registry's `champion` alias, hot-swaps without a restart, and stamps every response and log row with the model version. | [service.py](src/atlasml/serving/service.py), [app.py](src/atlasml/serving/app.py) |
 | Monitoring | Every prediction is logged. Input drift and score drift (PSI), live performance once labels arrive, latency. Prometheus metrics, alert rules and a Grafana dashboard. | [monitoring/](src/atlasml/monitoring/), [monitoring/](monitoring/) |
 | Automated retraining | A Prefect flow runs monitoring and starts the training flow when the rules trigger. The retrained model faces the same gates as any other. | [pipelines/](pipelines/) |
-| Testing in CI | 123 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve, monitor and survive failures on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
+| Testing in CI | 126 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve, monitor and survive failures on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
 
 ## Guarding against leakage
 
@@ -209,7 +209,7 @@ python -m venv .venv
 .venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]" -c deployment/constraints.txt
 
-pytest                                 # 123 tests, about a minute, no data needed
+pytest                                 # 126 tests, about a minute, no data needed
 ```
 
 To run on the real data, download the competition files from Kaggle (you must accept the competition rules) and unzip them into `data/raw/`. Then:
@@ -375,7 +375,7 @@ src/atlasml/
   monitoring/       prediction log, drift, Prometheus metrics, monitoring job
 pipelines/          Prefect flows: training, monitoring and retraining
 api/                uvicorn entry point
-scripts/            dataset profile and audit, transaction simulator
+scripts/            dataset profile and audit, transaction simulator, concept-drift measurement, model-lineage backfill
 tests/              unit and integration tests
 deployment/         Dockerfile, pinned versions, database init
 monitoring/         Prometheus config and alerts, Grafana dashboard
@@ -407,6 +407,7 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 | DVC data pipeline | Initialised with a local remote; raw inputs versioned; ingest → validate → audit reproduced from source and pushed; change detection and a clone-portable lock confirmed. Train stage not DVC-reproduced, by design | Verified (data stages) |
 | Dataset lineage manifest | Written by the training flow and runnable directly; unit-tested | Verified |
 | Model→dataset lineage | Training tags each new version with its dataset hash, DVC hash, git commit and split boundaries; the two pre-DVC champions were backfilled with a static note; the tag builder is unit-tested | Verified |
+| Concept drift, validation vs test | Measured on the real data with a train-only model: per-bin fraud-rate shift 2.9× the within-validation noise floor, concentrated in the top decile, with no further drift within test; the metric is unit-tested | Verified |
 | Behaviour when MLflow is down or a model file is missing | The loaded model keeps serving; a missing new artifact is skipped; with no model yet, the caller gets a clean error. Integration-tested | Verified |
 | A promotion interrupted halfway | Two alias updates that are not atomic. Tested: an interrupted promotion leaves the old champion in service and a retry completes it | Verified |
 | Load, concurrency, long-running stability | Nothing beyond the simulator | **Not verified** |
@@ -427,7 +428,6 @@ In order, and none of it adds a new tool:
 
 1. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
 2. Confirm the trainer container fits a laptop. Model threads are now capped (`ATLASML_MAX_THREADS`), but the full run has not been retested against the 6 GB limit and the real memory peak has not been profiled. (Column projection buys little here: almost every column is a used feature, and the loader already stores them as 32-bit floats without a double copy.)
-3. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.
 
 ## Data and licence
 

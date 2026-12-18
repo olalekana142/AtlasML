@@ -1,0 +1,395 @@
+{
+  "model": "lightgbm (train period only)",
+  "best_iteration": 1030,
+  "rows": {
+    "train": 413378,
+    "validation": 59054,
+    "test": 118108
+  },
+  "summary": {
+    "noise_floor_within_validation": 0.003476,
+    "validation_vs_test": 0.010004,
+    "ratio_to_floor": 2.88,
+    "within_test": 0.00248
+  },
+  "comparisons": {
+    "within_validation": {
+      "n_bins": 10,
+      "bins": [
+        {
+          "bin": 0,
+          "score_range": [
+            3.149835745115938e-06,
+            0.0002956171169663902
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.000677,
+          "n_cmp": 3097,
+          "fraud_rate_cmp": 0.002583,
+          "rate_diff_cmp_minus_ref": 0.001906
+        },
+        {
+          "bin": 1,
+          "score_range": [
+            0.0002956171169663902,
+            0.0006213792573139417
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.001355,
+          "n_cmp": 2938,
+          "fraud_rate_cmp": 0.001702,
+          "rate_diff_cmp_minus_ref": 0.000347
+        },
+        {
+          "bin": 2,
+          "score_range": [
+            0.0006213792573139417,
+            0.0011079393522031946
+          ],
+          "n_ref": 2952,
+          "fraud_rate_ref": 0.000678,
+          "n_cmp": 2955,
+          "fraud_rate_cmp": 0.00203,
+          "rate_diff_cmp_minus_ref": 0.001353
+        },
+        {
+          "bin": 3,
+          "score_range": [
+            0.0011079393522031946,
+            0.0018474048259300413
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.001355,
+          "n_cmp": 2995,
+          "fraud_rate_cmp": 0.001669,
+          "rate_diff_cmp_minus_ref": 0.000315
+        },
+        {
+          "bin": 4,
+          "score_range": [
+            0.0018474048259300413,
+            0.003052957410732972
+          ],
+          "n_ref": 2952,
+          "fraud_rate_ref": 0.002033,
+          "n_cmp": 3039,
+          "fraud_rate_cmp": 0.005923,
+          "rate_diff_cmp_minus_ref": 0.00389
+        },
+        {
+          "bin": 5,
+          "score_range": [
+            0.003052957410732972,
+            0.005110438991476644
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.003386,
+          "n_cmp": 2998,
+          "fraud_rate_cmp": 0.00467,
+          "rate_diff_cmp_minus_ref": 0.001283
+        },
+        {
+          "bin": 6,
+          "score_range": [
+            0.005110438991476644,
+            0.009041927887665302
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.006773,
+          "n_cmp": 3023,
+          "fraud_rate_cmp": 0.006616,
+          "rate_diff_cmp_minus_ref": -0.000157
+        },
+        {
+          "bin": 7,
+          "score_range": [
+            0.009041927887665302,
+            0.01805864912877288
+          ],
+          "n_ref": 2952,
+          "fraud_rate_ref": 0.01355,
+          "n_cmp": 2922,
+          "fraud_rate_cmp": 0.0154,
+          "rate_diff_cmp_minus_ref": 0.00185
+        },
+        {
+          "bin": 8,
+          "score_range": [
+            0.01805864912877288,
+            0.04994683747389063
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.025059,
+          "n_cmp": 2916,
+          "fraud_rate_cmp": 0.041495,
+          "rate_diff_cmp_minus_ref": 0.016436
+        },
+        {
+          "bin": 9,
+          "score_range": [
+            0.04994683747389063,
+            0.9999772413583178
+          ],
+          "n_ref": 2953,
+          "fraud_rate_ref": 0.292245,
+          "n_cmp": 2644,
+          "fraud_rate_cmp": 0.300303,
+          "rate_diff_cmp_minus_ref": 0.008057
+        }
+      ],
+      "weighted_mean_abs_rate_diff": 0.003476
+    },
+    "validation_vs_test": {
+      "n_bins": 10,
+      "bins": [
+        {
+          "bin": 0,
+          "score_range": [
+            2.0677161427209665e-06,
+            0.0002898528237718592
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.001524,
+          "n_cmp": 10901,
+          "fraud_rate_cmp": 0.003302,
+          "rate_diff_cmp_minus_ref": 0.001779
+        },
+        {
+          "bin": 1,
+          "score_range": [
+            0.0002898528237718592,
+            0.0006135861220217332
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.001693,
+          "n_cmp": 10988,
+          "fraud_rate_cmp": 0.002366,
+          "rate_diff_cmp_minus_ref": 0.000673
+        },
+        {
+          "bin": 2,
+          "score_range": [
+            0.0006135861220217332,
+            0.0010962120260406354
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.001355,
+          "n_cmp": 11132,
+          "fraud_rate_cmp": 0.002336,
+          "rate_diff_cmp_minus_ref": 0.000981
+        },
+        {
+          "bin": 3,
+          "score_range": [
+            0.0010962120260406354,
+            0.001822645841193778
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.001355,
+          "n_cmp": 11267,
+          "fraud_rate_cmp": 0.004083,
+          "rate_diff_cmp_minus_ref": 0.002728
+        },
+        {
+          "bin": 4,
+          "score_range": [
+            0.001822645841193778,
+            0.0029807838777455194
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.004064,
+          "n_cmp": 11522,
+          "fraud_rate_cmp": 0.005034,
+          "rate_diff_cmp_minus_ref": 0.000969
+        },
+        {
+          "bin": 5,
+          "score_range": [
+            0.0029807838777455194,
+            0.004970784364492789
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.004064,
+          "n_cmp": 11672,
+          "fraud_rate_cmp": 0.007968,
+          "rate_diff_cmp_minus_ref": 0.003903
+        },
+        {
+          "bin": 6,
+          "score_range": [
+            0.004970784364492789,
+            0.008699454708216042
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.006434,
+          "n_cmp": 11594,
+          "fraud_rate_cmp": 0.011299,
+          "rate_diff_cmp_minus_ref": 0.004865
+        },
+        {
+          "bin": 7,
+          "score_range": [
+            0.008699454708216042,
+            0.01723746817304991
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.014056,
+          "n_cmp": 12301,
+          "fraud_rate_cmp": 0.017641,
+          "rate_diff_cmp_minus_ref": 0.003585
+        },
+        {
+          "bin": 8,
+          "score_range": [
+            0.01723746817304991,
+            0.04621951836337502
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.031668,
+          "n_cmp": 12873,
+          "fraud_rate_cmp": 0.034025,
+          "rate_diff_cmp_minus_ref": 0.002357
+        },
+        {
+          "bin": 9,
+          "score_range": [
+            0.04621951836337502,
+            0.9999772413583178
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.282763,
+          "n_cmp": 13858,
+          "fraud_rate_cmp": 0.215976,
+          "rate_diff_cmp_minus_ref": -0.066787
+        }
+      ],
+      "weighted_mean_abs_rate_diff": 0.010004
+    },
+    "within_test": {
+      "n_bins": 10,
+      "bins": [
+        {
+          "bin": 0,
+          "score_range": [
+            1.528650735537385e-06,
+            0.0002937208688829869
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.003217,
+          "n_cmp": 5132,
+          "fraud_rate_cmp": 0.003507,
+          "rate_diff_cmp_minus_ref": 0.00029
+        },
+        {
+          "bin": 1,
+          "score_range": [
+            0.0002937208688829869,
+            0.0006251848578116494
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.001863,
+          "n_cmp": 5268,
+          "fraud_rate_cmp": 0.002847,
+          "rate_diff_cmp_minus_ref": 0.000985
+        },
+        {
+          "bin": 2,
+          "score_range": [
+            0.0006251848578116494,
+            0.0011213129206699409
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.001693,
+          "n_cmp": 5384,
+          "fraud_rate_cmp": 0.003343,
+          "rate_diff_cmp_minus_ref": 0.00165
+        },
+        {
+          "bin": 3,
+          "score_range": [
+            0.0011213129206699409,
+            0.0018955098659457668
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.003894,
+          "n_cmp": 5739,
+          "fraud_rate_cmp": 0.00453,
+          "rate_diff_cmp_minus_ref": 0.000636
+        },
+        {
+          "bin": 4,
+          "score_range": [
+            0.0018955098659457668,
+            0.0031647018249319064
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.004911,
+          "n_cmp": 6184,
+          "fraud_rate_cmp": 0.006468,
+          "rate_diff_cmp_minus_ref": 0.001557
+        },
+        {
+          "bin": 5,
+          "score_range": [
+            0.0031647018249319064,
+            0.005347517401291343
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.006435,
+          "n_cmp": 6020,
+          "fraud_rate_cmp": 0.007973,
+          "rate_diff_cmp_minus_ref": 0.001538
+        },
+        {
+          "bin": 6,
+          "score_range": [
+            0.005347517401291343,
+            0.009657162111109237
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.011514,
+          "n_cmp": 6047,
+          "fraud_rate_cmp": 0.012734,
+          "rate_diff_cmp_minus_ref": 0.00122
+        },
+        {
+          "bin": 7,
+          "score_range": [
+            0.009657162111109237,
+            0.019058044520688818
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.020322,
+          "n_cmp": 5968,
+          "fraud_rate_cmp": 0.018767,
+          "rate_diff_cmp_minus_ref": -0.001555
+        },
+        {
+          "bin": 8,
+          "score_range": [
+            0.019058044520688818,
+            0.051633844363325306
+          ],
+          "n_ref": 5905,
+          "fraud_rate_ref": 0.034208,
+          "n_cmp": 6449,
+          "fraud_rate_cmp": 0.037525,
+          "rate_diff_cmp_minus_ref": 0.003317
+        },
+        {
+          "bin": 9,
+          "score_range": [
+            0.051633844363325306,
+            0.999928551035164
+          ],
+          "n_ref": 5906,
+          "fraud_rate_ref": 0.225364,
+          "n_cmp": 6863,
+          "fraud_rate_cmp": 0.235611,
+          "rate_diff_cmp_minus_ref": 0.010247
+        }
+      ],
+      "weighted_mean_abs_rate_diff": 0.00248
+    }
+  }
+}

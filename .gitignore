@@ -24,6 +24,7 @@ artifacts/*
 !artifacts/data_audit.json
 !artifacts/data_profile.json
 !artifacts/dataset_manifest.json
+!artifacts/concept_drift.json
 
 # Local settings and secrets
 .env

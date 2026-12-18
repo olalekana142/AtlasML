@@ -175,7 +175,7 @@ The API scored about 430 transactions per second through the batch endpoint on a
 | Versioned inference | The API follows the registry's `champion` alias, hot-swaps without a restart, and stamps every response and log row with the model version. | [service.py](src/atlasml/serving/service.py), [app.py](src/atlasml/serving/app.py) |
 | Monitoring | Every prediction is logged. Input drift and score drift (PSI), live performance once labels arrive, latency. Prometheus metrics, alert rules and a Grafana dashboard. | [monitoring/](src/atlasml/monitoring/), [monitoring/](monitoring/) |
 | Automated retraining | A Prefect flow runs monitoring and starts the training flow when the rules trigger. The retrained model faces the same gates as any other. | [pipelines/](pipelines/) |
-| Testing in CI | 110 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve and monitor on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
+| Testing in CI | 114 tests: hand-checkable unit tests, plus integration tests that train, gate, promote, roll back, serve, monitor and survive failures on synthetic data. | [tests/](tests/), [ci.yml](.github/workflows/ci.yml) |
 
 ## Guarding against leakage
 
@@ -209,7 +209,7 @@ python -m venv .venv
 .venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]" -c deployment/constraints.txt
 
-pytest                                 # 110 tests, about a minute, no data needed
+pytest                                 # 114 tests, about a minute, no data needed
 ```
 
 To run on the real data, download the competition files from Kaggle (you must accept the competition rules) and unzip them into `data/raw/`. Then:
@@ -407,8 +407,8 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 | DVC data pipeline | Initialised with a local remote; raw inputs versioned; ingest → validate → audit reproduced from source and pushed; change detection and a clone-portable lock confirmed. Train stage not DVC-reproduced, by design | Verified (data stages) |
 | Dataset lineage manifest | Written by the training flow and runnable directly; unit-tested | Verified |
 | Model→dataset lineage | Training tags each new version with its dataset hash, DVC hash, git commit and split boundaries; the two pre-DVC champions were backfilled with a static note; the tag builder is unit-tested | Verified |
-| Behaviour when MLflow is down or a model file is missing | Handled in code (the loaded model keeps serving); no test | **Not verified** |
-| A promotion interrupted halfway | Two alias updates that are not atomic; no test | **Not verified** |
+| Behaviour when MLflow is down or a model file is missing | The loaded model keeps serving; a missing new artifact is skipped; with no model yet, the caller gets a clean error. Integration-tested | Verified |
+| A promotion interrupted halfway | Two alias updates that are not atomic. Tested: an interrupted promotion leaves the old champion in service and a retry completes it | Verified |
 | Load, concurrency, long-running stability | Nothing beyond the simulator | **Not verified** |
 
 ## Limits, stated plainly
@@ -426,9 +426,8 @@ The reasoning behind each decision is in [docs/project-walkthrough.md](docs/proj
 In order, and none of it adds a new tool:
 
 1. Make the DVC data pipeline runnable in CI — a self-hosted runner or a reachable remote — since the current remote is a folder on the development machine.
-2. Test the failure cases: MLflow unavailable, a missing model artifact, a promotion interrupted between its two alias updates.
-3. Reduce training memory (column projection, fewer copies, bounded threads) so the trainer container fits a laptop.
-4. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.
+2. Reduce training memory (column projection, fewer copies, bounded threads) so the trainer container fits a laptop.
+3. Measure the conditional relationship between features and fraud across periods, to settle the open row in the validation-to-test table.
 
 ## Data and licence
 

@@ -1,6 +1,6 @@
 # AtlasML
 
-A local-first fraud detection platform. Scoring a transaction is the small part; most of the work is the engineering a model needs before anyone can trust it: data contracts, reproducible experiments, quality gates, promotion and rollback, versioned serving, monitoring and automated retraining. All of it runs on one machine, with no cloud bill.
+A local-first fraud detection platform. Scoring a transaction is the easy part. The hard part is everything a model needs before anyone can trust it: data contracts, reproducible experiments, quality gates, promotion and rollback, versioned serving, monitoring, automated retraining. All of it runs on one machine, with no cloud bill.
 
 It is a portfolio project, not a production system. The [status table](#what-is-verified-and-what-is-not) says exactly which parts have been run and which have only been written.
 
@@ -190,7 +190,7 @@ A fifth guard covers promotion: a champion is only compared with a challenger on
 
 ## Measuring what matters
 
-Accuracy is not reported anywhere: a model that never flags anything scores 96.5% on this data.
+Accuracy is reported nowhere. A model that flags nothing still scores 96.5% on this data.
 
 | Metric | Why |
 |---|---|
@@ -382,7 +382,7 @@ monitoring/         Prometheus config and alerts, Grafana dashboard
 docs/               project walkthrough and diagrams
 ```
 
-The reasoning behind each decision is in [docs/project-walkthrough.md](docs/project-walkthrough.md).
+The reasoning behind each decision is in [the project walkthrough](docs/project-walkthrough.md).
 
 ## What is verified, and what is not
 
